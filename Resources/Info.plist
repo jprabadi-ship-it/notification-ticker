@@ -26,5 +26,9 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>Local utility</string>
+	<key>NSLocationUsageDescription</key>
+	<string>地震の知らせを、いる場所から近い地震だけに絞るために使います。</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>地震の知らせを、いる場所から近い地震だけに絞るために使います。</string>
 </dict>
 </plist>

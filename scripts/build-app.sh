@@ -31,7 +31,10 @@ cp "$build_dir/release/NotificationTicker" "$app_dir/Contents/MacOS/Notification
 cp "$project_dir/Resources/Info.plist" "$app_dir/Contents/Info.plist"
 cp "$project_dir/Resources/AppIcon.icns" "$app_dir/Contents/Resources/AppIcon.icns"
 chmod +x "$app_dir/Contents/MacOS/NotificationTicker"
-codesign --force --deep --options runtime --timestamp --sign "$signing_identity" "$app_dir"
+# 位置情報（地震を現在地からの距離で絞る）は Hardened Runtime では entitlement が要る。
+codesign --force --deep --options runtime --timestamp \
+    --entitlements "$project_dir/Resources/NotificationTicker.entitlements" \
+    --sign "$signing_identity" "$app_dir"
 codesign --verify --strict "$app_dir"
 
 # Google Drive 配下のバンドルは TCC（アクセシビリティ）の許可が安定しないため、

@@ -9,6 +9,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var feedMonitor: FeedMonitor!
     private var earthquakeMonitor: JMAEarthquakeMonitor!
     private var eewMonitor: EEWMonitor!
+    /// 地震を半径で絞り込むための現在地。
+    private let locationProvider = CurrentLocationProvider()
+    /// 表示した緊急地震速報のイベント。表示していない地震の取り消し報は出さない。
+    private var shownEEWEventIDs = Set<String>()
     private var statusItem: NSStatusItem!
     private var statusMenuItem: NSMenuItem!
     private var toggleMenuItem: NSMenuItem!
@@ -121,6 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         earthquakeMonitor.onReport = { [weak self] report in
             guard let self else { return }
+            guard self.isNearby(report.epicenter, label: "jma \(report.hypocenter)") else { return }
             let text = self.settings.effectiveLocalAreaName
                 .map { report.tickerText(localArea: $0) } ?? report.tickerText
             guard self.deduplicator.shouldEmit(text, allowsRecurring: false) else { return }
@@ -139,12 +144,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         eewMonitor.onReport = { [weak self] report in
             guard let self else { return }
+            if report.cancelled {
+                guard self.shownEEWEventIDs.contains(report.eventID) else { return }
+            } else {
+                guard self.isNearby(report.epicenter, label: "eew \(report.hypocenter)") else { return }
+            }
             let localArea = self.settings.effectiveLocalAreaName
             guard report.meetsThreshold(
                 minimumIntensity: self.settings.eewMinimumIntensity,
                 localArea: localArea
             ) else { return }
             guard let text = report.tickerText(localArea: localArea) else { return }
+            self.shownEEWEventIDs.insert(report.eventID)
+            if self.shownEEWEventIDs.count > 50 { self.shownEEWEventIDs.removeAll() }
             // 揺れが来る前の知らせなので、睡眠時間帯でも表示して鳴らす。
             self.beginEmergencyOverride()
             // 続報ごとに内容が変わるため、共通の重複判定は通さない。
@@ -160,6 +172,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.settingsController.updateEEWStatus(status)
         }
         eewMonitor.configure()
+        locationProvider.onChange = { [weak self] in
+            guard let self else { return }
+            self.settingsController.updateLocationStatus(self.locationProvider.statusText)
+        }
+        configureLocation()
 
         installEditMenu()
         configureStatusItem()
@@ -478,8 +495,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             fadeOutNotificationSound()
         }
         updateToggleMenuItem()
+        configureLocation()
         if !isQuietHoursActive { eewMonitor.configure() }
         updateQuietHoursState(force: true)
+    }
+
+    /// 地震を半径で絞るときだけ、現在地を取りにいく。
+    private func configureLocation() {
+        let needed = (settings.earthquakeAlertsEnabled || settings.eewEnabled) && settings.earthquakeRadiusKm > 0
+        if needed {
+            locationProvider.start(areaName: settings.localAreaName)
+        } else {
+            locationProvider.stop()
+        }
+        settingsController.updateLocationStatus(needed ? locationProvider.statusText : "距離では絞っていません")
+    }
+
+    /// 震央が設定の半径に入っているか。外れたものは記録だけ残して出さない。
+    private func isNearby(_ epicenter: GeoPoint?, label: String) -> Bool {
+        let radius = settings.earthquakeRadiusKm
+        let origin = locationProvider.point
+        let inside = EarthquakeProximity.isWithin(radiusKm: radius, epicenter: epicenter, origin: origin)
+        if let epicenter, let origin, radius > 0 {
+            let km = Int(epicenter.distanceKm(to: origin).rounded())
+            tickerLog.notice("earthquake \(label, privacy: .public): \(km)km (limit \(radius)km) -> \(inside ? "show" : "skip", privacy: .public)")
+        }
+        return inside
     }
 
     private func updateQuietHoursState(force: Bool) {

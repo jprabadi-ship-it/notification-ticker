@@ -19,6 +19,8 @@ struct EEWReport: Equatable {
     let hypocenter: String
     let magnitude: String
     let areas: [Area]
+    /// 震央の緯度経度。P2PQuake は不明を -200 で送るので、その場合は nil。
+    var epicenter: GeoPoint? = nil
 
     /// 予測震度の表示名。気象庁の震度階級に合わせる。
     static func intensityText(forScale scale: Int) -> String? {
@@ -115,6 +117,11 @@ struct EEWReport: Equatable {
             let value = number.doubleValue
             return value < 0 ? "不明" : String(format: "%.1f", value)
         } ?? "不明"
+        let epicenter: GeoPoint? = {
+            guard let lat = (hypo["latitude"] as? NSNumber)?.doubleValue,
+                  let lon = (hypo["longitude"] as? NSNumber)?.doubleValue else { return nil }
+            return GeoPoint(latitude: lat, longitude: lon)
+        }()
 
         return EEWReport(
             eventID: issue["eventId"] as? String ?? (root["id"] as? String ?? ""),
@@ -122,7 +129,8 @@ struct EEWReport: Equatable {
             cancelled: root["cancelled"] as? Bool ?? false,
             hypocenter: hypo["name"] as? String ?? "不明",
             magnitude: magnitude,
-            areas: areas
+            areas: areas,
+            epicenter: epicenter
         )
     }
 }

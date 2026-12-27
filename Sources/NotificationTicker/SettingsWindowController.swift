@@ -24,6 +24,8 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
     private let eewCheckbox = NSButton(checkboxWithTitle: "緊急地震速報（揺れる前の予測）を表示", target: nil, action: nil)
     private let eewIntensityPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let eewStatusLabel = NSTextField(labelWithString: "")
+    private let earthquakeRadiusPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let locationStatusLabel = NSTextField(labelWithString: "")
     private let claudeStatusPopups: [ClaudeCodeStatus: NSPopUpButton] = Dictionary(
         uniqueKeysWithValues: ClaudeCodeStatus.allCases.map { ($0, NSPopUpButton(frame: .zero, pullsDown: false)) }
     )
@@ -218,6 +220,10 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
         eewStatusLabel.stringValue = status
     }
 
+    func updateLocationStatus(_ status: String) {
+        locationStatusLabel.stringValue = status
+    }
+
     private func buildInterface() {
         guard let content = window?.contentView else { return }
 
@@ -344,6 +350,25 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
         earthquakeIntensityPopup.action = #selector(earthquakeIntensityChanged(_:))
         selectCurrentEarthquakeIntensity()
         let earthquakeIntensityRow = makePopupRow(label: "地震の下限震度", popup: earthquakeIntensityPopup)
+
+        earthquakeRadiusPopup.removeAllItems()
+        for radius in EarthquakeProximity.selectableRadiiKm {
+            earthquakeRadiusPopup.addItem(withTitle: radius > 0 ? "現在地から\(radius)km以内" : "距離で絞らない")
+            earthquakeRadiusPopup.lastItem?.representedObject = radius
+        }
+        earthquakeRadiusPopup.target = self
+        earthquakeRadiusPopup.action = #selector(earthquakeRadiusChanged(_:))
+        earthquakeRadiusPopup.toolTip = "震央（震源の真上）までの距離で、地震情報と緊急地震速報を絞り込みます。震源が分からない報は表示します。"
+        if let selected = earthquakeRadiusPopup.itemArray.first(where: {
+            ($0.representedObject as? Int) == settings.earthquakeRadiusKm
+        }) {
+            earthquakeRadiusPopup.select(selected)
+        } else {
+            earthquakeRadiusPopup.selectItem(at: 1)
+        }
+        let earthquakeRadiusRow = makePopupRow(label: "震源の範囲", popup: earthquakeRadiusPopup)
+        locationStatusLabel.textColor = .secondaryLabelColor
+        locationStatusLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
 
         earthquakeSoundPopup.target = self
         earthquakeSoundPopup.action = #selector(earthquakeSoundChanged(_:))
@@ -546,6 +571,7 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
             title, header, separator(), edgeRow, displayRow,
             opacity, speed, fontFamilyRow, font, launchAtLoginCheckbox, clickThrough, ignoreClockWeatherWidgets,
             separator(), quietHoursCheckbox, quietTimeRow, earthquakeRow, earthquakeIntensityRow,
+            earthquakeRadiusRow, locationStatusLabel,
             localAreaCheckbox, localAreaRow, earthquakeSoundRow,
             eewRow, eewIntensityRow,
             claudeHeader,
@@ -589,6 +615,7 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
             quietTimeRow.widthAnchor.constraint(equalTo: stack.widthAnchor),
             earthquakeRow.widthAnchor.constraint(equalTo: stack.widthAnchor),
             earthquakeIntensityRow.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            earthquakeRadiusRow.widthAnchor.constraint(equalTo: stack.widthAnchor),
             earthquakeSoundRow.widthAnchor.constraint(equalTo: stack.widthAnchor),
             localAreaRow.widthAnchor.constraint(equalTo: stack.widthAnchor),
             localSummarizerRow.widthAnchor.constraint(equalTo: stack.widthAnchor),
@@ -893,6 +920,11 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
         updateEarthquakeUI()
     }
 
+    @objc private func earthquakeRadiusChanged(_ sender: NSPopUpButton) {
+        guard let radius = sender.selectedItem?.representedObject as? Int else { return }
+        settings.earthquakeRadiusKm = radius
+    }
+
     private func selectCurrentEarthquakeIntensity() {
         let selected = earthquakeIntensityPopup.itemArray.first {
             ($0.representedObject as? String) == settings.earthquakeMinimumIntensity
@@ -1030,6 +1062,7 @@ final class SettingsWindowController: NSWindowController, NSTextFieldDelegate {
         eewIntensityPopup.isEnabled = settings.eewEnabled
         if !settings.eewEnabled { eewStatusLabel.stringValue = "緊急地震速報は停止中" }
         earthquakeIntensityPopup.isEnabled = enabled
+        earthquakeRadiusPopup.isEnabled = enabled || settings.eewEnabled
         earthquakeSoundPopup.isEnabled = enabled
         earthquakeLoopCheckbox.isEnabled = enabled
         earthquakeLoopCheckbox.state = settings.loopsSound(effectiveEarthquakeSound) ? .on : .off

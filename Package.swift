@@ -15,7 +15,8 @@ let package = Package(
             name: "NotificationTicker",
             linkerSettings: [
                 .linkedFramework("AppKit"),
-                .linkedFramework("ApplicationServices")
+                .linkedFramework("ApplicationServices"),
+                .linkedFramework("CoreLocation")
             ]
         ),
         .testTarget(

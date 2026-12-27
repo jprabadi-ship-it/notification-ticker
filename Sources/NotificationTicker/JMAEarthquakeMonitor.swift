@@ -91,6 +91,8 @@ struct JMAEarthquakeReport: Equatable {
     let tsunamiStatus: String
     /// 細かい地域から先に並べる。市区町村が一致すればそちらを優先したいため。
     var areaIntensities: [JMAAreaIntensity] = []
+    /// 震央の緯度経度。震源要素不明なら nil。
+    var epicenter: GeoPoint? = nil
 
     var tickerText: String {
         "【地震】最大震度\(maxIntensity)  •  震源 \(hypocenter)  •  M\(magnitude)  •  津波\(tsunamiStatus)"
@@ -155,6 +157,7 @@ final class JMAEarthquakeXMLParser: NSObject, XMLParserDelegate {
     /// Pref / Area / City それぞれの直近の Name と MaxInt を組にする。
     private var pendingNames: [String: String] = [:]
     private var areaIntensities: [JMAAreaIntensity] = []
+    private var epicenter: GeoPoint?
 
     static func parse(data: Data) -> JMAEarthquakeReport? {
         let delegate = JMAEarthquakeXMLParser()
@@ -167,7 +170,8 @@ final class JMAEarthquakeXMLParser: NSObject, XMLParserDelegate {
             magnitude: delegate.magnitude,
             maxIntensity: delegate.displayIntensity(delegate.maxIntensity),
             tsunamiStatus: delegate.tsunamiStatus(delegate.forecastComment),
-            areaIntensities: delegate.areaIntensities
+            areaIntensities: delegate.areaIntensities,
+            epicenter: delegate.epicenter
         )
     }
 
@@ -195,6 +199,10 @@ final class JMAEarthquakeXMLParser: NSObject, XMLParserDelegate {
 
         if name == "eventid", !text.isEmpty { eventID = text }
         if name == "name", stack.contains("hypocenter"), !text.isEmpty { hypocenter = text }
+        // 震源の座標は最初の Coordinate を使う（あとに別の測地系の値が続くことがある）。
+        if name == "coordinate", stack.contains("hypocenter"), epicenter == nil {
+            epicenter = GeoPoint.parseISO6709(text)
+        }
         // 観測情報の中の Pref / Area / City は、Name のあとに MaxInt が来る。
         if name == "name", !text.isEmpty, let scope = observationScope() {
             pendingNames[scope] = text

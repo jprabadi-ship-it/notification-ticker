@@ -75,6 +75,7 @@ final class TickerSettings {
         static let localAreaName = "localAreaName"
         static let eewEnabled = "eewEnabled"
         static let eewMinimumIntensity = "eewMinimumIntensity"
+        static let earthquakeRadiusKm = "earthquakeRadiusKm"
         static let ignoresClockWeatherWidgets = "ignoresClockWeatherWidgets"
         static let quietHoursEnabled = "quietHoursEnabled"
         static let quietHoursStartMinutes = "quietHoursStartMinutes"
@@ -325,6 +326,11 @@ final class TickerSettings {
         didSet { save(Key.eewMinimumIntensity, eewMinimumIntensity) }
     }
 
+    /// 地震情報・緊急地震速報を出す、現在地から震央までの半径（km）。0 は距離で絞らない。
+    var earthquakeRadiusKm: Int {
+        didSet { save(Key.earthquakeRadiusKm, earthquakeRadiusKm) }
+    }
+
     /// 地震速報に使う効果音。空文字なら共通の通知音を使う。
     var earthquakeSoundSelection: String {
         didSet { save(Key.earthquakeSoundSelection, earthquakeSoundSelection) }
@@ -392,6 +398,7 @@ final class TickerSettings {
             Key.localAreaName: "",
             Key.eewEnabled: false,
             Key.eewMinimumIntensity: "4",
+            Key.earthquakeRadiusKm: 200,
             Key.ignoresClockWeatherWidgets: true,
             Key.quietHoursEnabled: false,
             Key.quietHoursStartMinutes: 23 * 60,
@@ -445,6 +452,7 @@ final class TickerSettings {
         localAreaName = defaults.string(forKey: Key.localAreaName) ?? ""
         eewEnabled = defaults.bool(forKey: Key.eewEnabled)
         eewMinimumIntensity = defaults.string(forKey: Key.eewMinimumIntensity) ?? "4"
+        earthquakeRadiusKm = defaults.integer(forKey: Key.earthquakeRadiusKm)
         ignoresClockWeatherWidgets = defaults.bool(forKey: Key.ignoresClockWeatherWidgets)
         quietHoursEnabled = defaults.bool(forKey: Key.quietHoursEnabled)
         quietHoursStartMinutes = defaults.integer(forKey: Key.quietHoursStartMinutes)
