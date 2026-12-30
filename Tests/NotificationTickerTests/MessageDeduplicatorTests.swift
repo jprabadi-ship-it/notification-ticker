@@ -64,18 +64,25 @@ final class MessageDeduplicatorTests: XCTestCase {
         XCTAssertFalse(deduplicator.shouldEmit(text, now: now.addingTimeInterval(60)))
         // 2時間以内は、同じ文面を流さない。
         XCTAssertFalse(deduplicator.shouldEmit(text, now: now.addingTimeInterval(2 * 60 * 60 - 1)))
-        // 2時間は最後に流した時刻から数える。抑えた分で延びず、過ぎたら再び流す。
-        XCTAssertTrue(deduplicator.shouldEmit(text, now: now.addingTimeInterval(2 * 60 * 60 + 1)))
+        // 抑えたときも、そこから2時間を測り直す。
+        XCTAssertFalse(deduplicator.shouldEmit(text, now: now.addingTimeInterval(2 * 60 * 60 + 1)))
+        // 最後に届いてから2時間を過ぎたら、再び流す。
+        XCTAssertTrue(deduplicator.shouldEmit(text, now: now.addingTimeInterval(4 * 60 * 60 + 2)))
     }
 
-    func testScheduledTaskNoticeIsBlockedForTwoHours() {
+    func testHourlyTaskNoticeStaysBlockedUntilTwoQuietHours() {
         let deduplicator = MessageDeduplicator(defaults: defaults)
         let now = Date()
         let text = "スケジュール済みタスクが完了しました  •  “【毎日】テスターのお礼下書き”"
 
         XCTAssertTrue(deduplicator.shouldEmit(text, now: now))
-        XCTAssertFalse(deduplicator.shouldEmit(text, now: now.addingTimeInterval(60 * 60)))
-        XCTAssertTrue(deduplicator.shouldEmit(text, now: now.addingTimeInterval(2 * 60 * 60 + 1)))
+        for hour in 1...30 {
+            XCTAssertFalse(deduplicator.shouldEmit(text, now: now.addingTimeInterval(Double(hour) * 60 * 60)))
+        }
+        // 測り直した時刻は再起動しても残る。
+        let restarted = MessageDeduplicator(defaults: defaults)
+        XCTAssertFalse(restarted.shouldEmit(text, now: now.addingTimeInterval(31 * 60 * 60)))
+        XCTAssertTrue(restarted.shouldEmit(text, now: now.addingTimeInterval(33 * 60 * 60 + 1)))
     }
 
     func testFeedHeadlineContainingMachiStaysBlockedForADay() {

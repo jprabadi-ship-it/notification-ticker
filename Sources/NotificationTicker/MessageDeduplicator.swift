@@ -7,7 +7,7 @@ final class MessageDeduplicator {
     static let defaultWindow: TimeInterval = 24 * 60 * 60
     /// 「待ち」系の通知は、繰り返し起きること自体が知らせたい内容なので、
     /// 24時間ブロックすると用をなさない。一方で短すぎると同じ知らせが何度も流れて
-    /// 煩わしいため、2時間以内の同じ本文は流さない。
+    /// 煩わしいため、2時間以内の同じ本文は流さない。抑えたときも、そこから2時間を測り直す。
     static let recurringWindow: TimeInterval = 2 * 60 * 60
 
     /// Claude Code の状態通知に固有の言い回しだけに絞る。単に「待ち」を含む
@@ -28,7 +28,7 @@ final class MessageDeduplicator {
     private let window: TimeInterval
     private let defaults: UserDefaults
     private let storageKey = "recentMessageDigests"
-    /// 本文のダイジェスト → 最後に表示した時刻。
+    /// 本文のダイジェスト → 最後に表示した時刻（繰り返しの通知は、抑えたものも含め最後に届いた時刻）。
     private var seen: [String: Date]
 
     init(
@@ -50,8 +50,13 @@ final class MessageDeduplicator {
         guard !digest.isEmpty else { return false }
 
         prune(now: now)
-        let effectiveWindow = (allowsRecurring && Self.isRecurring(text)) ? Self.recurringWindow : window
+        let isRecurring = allowsRecurring && Self.isRecurring(text)
+        let effectiveWindow = isRecurring ? Self.recurringWindow : window
         if let lastSeen = seen[digest], now.timeIntervalSince(lastSeen) < effectiveWindow {
+            if isRecurring {
+                seen[digest] = now
+                persist()
+            }
             return false
         }
         seen[digest] = now
