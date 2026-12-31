@@ -87,4 +87,11 @@ final class EarthquakeProximityTests: XCTestCase {
         """
         XCTAssertNil(EEWReport.parse(data: Data(unknown.utf8))?.epicenter)
     }
+
+    func testRadiusSliderValuesSnapToStepsWithinRange() {
+        XCTAssertEqual(EarthquakeRadiusMapController.clamp(204), 200)
+        XCTAssertEqual(EarthquakeRadiusMapController.clamp(206), 210)
+        XCTAssertEqual(EarthquakeRadiusMapController.clamp(5), EarthquakeRadiusMapController.minimumKm)
+        XCTAssertEqual(EarthquakeRadiusMapController.clamp(5000), EarthquakeRadiusMapController.maximumKm)
+    }
 }

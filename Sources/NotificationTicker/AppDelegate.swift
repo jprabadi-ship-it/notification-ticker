@@ -172,6 +172,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.settingsController.updateEEWStatus(status)
         }
         eewMonitor.configure()
+        settingsController.currentLocationPoint = { [weak self] in self?.locationProvider.point }
         locationProvider.onChange = { [weak self] in
             guard let self else { return }
             self.settingsController.updateLocationStatus(self.locationProvider.statusText)

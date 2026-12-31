@@ -41,7 +41,6 @@ struct GeoPoint: Equatable, Codable {
 
 enum EarthquakeProximity {
     /// 半径の選択肢（km）。0 は「距離で絞らない」。
-    static let selectableRadiiKm = [100, 200, 300, 500, 0]
 
     /// 震源が半径の内側か。震源か現在地が分からないとき、半径が 0 のときは、
     /// 見逃さないほうを選んで通す。
